@@ -1,0 +1,1 @@
+{"name": "台灣浪報", "short_name": "台灣浪報", "start_url": "./", "display": "standalone", "background_color": "#f4f6f8", "theme_color": "#0e2a3b", "icons": [{"src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml"}]}
