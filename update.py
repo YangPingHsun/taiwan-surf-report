@@ -1,0 +1,73 @@
+"""Update the forecast: download the latest CWA open data, keep only what the site uses, write index.html.
+資料：交通部中央氣象署 F-D0047-095（鄉鎮沿海未來3天天氣預報）、F-A0021-001（潮汐預報）。
+用法：python3 update.py            （下載最新資料）
+      python3 update.py F095.json TIDE.json   （用已下載的檔）
+抓不到或資料不完整就停下，不覆蓋網站（上一版照常可用）。
+"""
+import json, sys, urllib.request, datetime as dt
+from pathlib import Path
+ROOT = Path(__file__).resolve().parent
+URL = 'https://opendata.cwa.gov.tw/fileapi/v1/opendataapi/{}?Authorization=rdec-key-123-45678-011121314&downloadType=WEB&format=JSON'
+
+def load(arg, code):
+    if arg: return json.loads(Path(arg).read_text(encoding='utf-8-sig'))
+    with urllib.request.urlopen(urllib.request.Request(URL.format(code), headers={'User-Agent': 'taiwan-surf-report'}), timeout=180) as r:
+        return json.loads(r.read().decode('utf-8-sig'))
+
+def num(x):
+    try: return float(x)
+    except (TypeError, ValueError): return None
+
+args = sys.argv[1:] + [None, None]
+F = load(args[0], 'F-D0047-095')['cwaopendata']['Dataset']
+T = load(args[1], 'F-A0021-001')['cwaopendata']['Resources']['Resource']['Data']['TideForecasts']
+fc = F['Locations']['Location']
+assert len(fc) >= 30 and len(T) >= 100, 'downloaded data looks incomplete'
+tide_by_id = {t['Location']['LocationId']: t['Location'] for t in T}
+
+spots = json.loads((ROOT/'spots.json').read_text(encoding='utf-8'))
+used = {s['pid'] for s in spots}
+data = {}
+for L in fc:
+    name = L['LocationName']
+    if name not in used: continue
+    el = {e['ElementName']: {t['DataTime']: t['ElementValue'] for t in e['Time']} for e in L['WeatherElement']}
+    rows = []
+    for tstr in sorted(el['浪高']):
+        d = dt.datetime.fromisoformat(tstr)
+        ws = num(el['風速'].get(tstr, {}).get('WindSpeed'))
+        wd = (el['風向'].get(tstr, {}).get('WindDirection') or '').replace('風', '')
+        H = num(el['浪高'][tstr].get('WaveHeight'))
+        hd = el['浪向'].get(tstr, {}).get('WaveDirection') or ''
+        Tp = num(el['浪週期'].get(tstr, {}).get('WavePeriod'))
+        wx = el['天氣現象'].get(tstr, {}).get('Weather') or ''
+        bf = (el['風速'].get(tstr, {}).get('BeaufortScale') or '').strip()
+        if None in (ws, H, Tp): continue
+        rows.append([d.strftime('%m/%d'), d.strftime('%H:%M'), ws, wd, H, hd, Tp, wx, bf])
+    if not rows: continue
+    first = dt.datetime.fromisoformat(sorted(el['浪高'])[0]).date()
+    tr = []
+    tl = tide_by_id.get(L['Geocode'])
+    if tl:
+        for day in tl['TimePeriods']['Daily']:
+            off = (dt.date.fromisoformat(day['Date']) - first).days + 1
+            if off < 0 or off > 5: continue
+            for t in day['Time']:
+                cm = num(t['TideHeights'].get('AboveLocalMSL')) or num(t['TideHeights'].get('AboveTWVD'))
+                if cm is None: continue
+                tr.append([off, 'H' if t['Tide'] == '滿潮' else 'L', t['DateTime'][11:16], cm])
+    data[name] = {'n': name.replace('沿海', ''), 'g': L['Geocode'], 'll': [num(L['Latitude']), num(L['Longitude'])], 'r': rows, 'tide': tr}
+
+missing = used - set(data)
+assert len(missing) <= 2, f'forecast missing for {sorted(missing)}'
+it = F['DatasetInfo'].get('IssueTime') or ''
+issued = f"氣象署 {int(it[5:7])}/{int(it[8:10])} {it[11:16]} 發布" if it else ''
+html = (ROOT/'template.html').read_text(encoding='utf-8')
+html = html.replace('"@@DATA@@"', json.dumps(data, ensure_ascii=False, separators=(',', ':'))) \
+           .replace('"@@SPOTS@@"', json.dumps(spots, ensure_ascii=False, separators=(',', ':'))) \
+           .replace('@@ISSUED@@', issued)
+assert '@@' not in html, 'template placeholder left'
+(ROOT/'site').mkdir(exist_ok=True)
+(ROOT/'site/index.html').write_text(html, encoding='utf-8')
+(ROOT/'issued.txt').write_text(it + '\n', encoding='utf-8')
+print('ok', issued, len(data), 'areas', len(html), 'bytes')
