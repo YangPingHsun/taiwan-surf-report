@@ -69,5 +69,7 @@ html = html.replace('"@@DATA@@"', json.dumps(data, ensure_ascii=False, separator
 assert '@@' not in html, 'template placeholder left'
 (ROOT/'site').mkdir(exist_ok=True)
 (ROOT/'site/index.html').write_text(html, encoding='utf-8')
+import shutil
+for f in (ROOT/'assets').iterdir(): shutil.copy(f, ROOT/'site'/f.name)   # 主畫面圖示
 (ROOT/'issued.txt').write_text(it + '\n', encoding='utf-8')
 print('ok', issued, len(data), 'areas', len(html), 'bytes')
