@@ -25,33 +25,32 @@ hr{border:0;border-top:1px solid #d9e0e5;margin:36px 0}
 
 <h2>送出浪況回報時</h2>
 <ul>
-<li>我們收到的是你點的選項、你自己寫的補充文字，以及送出當下網站顯示的預報數字。</li>
-<li>回報不收姓名、電話或位置（照片和影片見下一段）。</li>
+<li>送出回報要先用 Google 登入（防止亂報）。</li>
+<li>我們收到的是你點的選項、你自己寫的補充文字，以及送出當下網站顯示的預報數字。回報不收電話或位置。</li>
 <li>為了防止有人灌水，系統會把連線位址轉成代碼（不存原始位址），2 小時後清掉。</li>
-<li>回報只用來檢查預報準不準，網站上只顯示統計數字，不會公開單筆回報。</li>
+<li>回報用來檢查預報準不準、校正預報；網站上只顯示統計數字，不會公開單筆回報。</li>
 </ul>
 
-<h2>選擇用 Google 登入時</h2>
+<h2>用 Google 登入時</h2>
 <ul>
-<li>登入是選填的，不登入也能回報。</li>
-<li>Google 會告訴我們這個帳號的編號、姓名和信箱。我們只用來確認是真人，然後把帳號編號轉成代碼存起來（不存原始編號），用來判斷同一個人有沒有重複灌水。</li>
-<li>送回報時，姓名和信箱不存。</li>
-<li>用登入取回自己的回報：只會拿回你登入時送出的那幾筆。</li>
-<li>登入狀態只留在這次開著的網頁裡，關掉就沒了。</li>
+<li>Google 會告訴我們這個帳號的編號、名稱和信箱。我們把帳號編號轉成代碼存起來（不存原始編號），並存下你的 Google 名稱和信箱。</li>
+<li>信箱不公開，只用來：聯絡活動得獎者、計算你的回報積分。</li>
+<li>登入後可以取回你送過的回報（加到桌面的 App 和瀏覽器是分開存的）。</li>
+<li>登入後，這支手機會記住登入 60 天（存一組登入代碼，不存你的 Google 密碼）；按「登出」就會清掉。</li>
 </ul>
 
 <h2>上傳現場照片或影片時</h2>
 <ul>
 <li>要先用 Google 登入，並勾選同意。</li>
-<li>網站上會顯示「感謝 你的 Google 名稱 提供」，所有人都看得到；所以會存你的 Google 名稱（不存信箱）。</li>
-<li>只收 3 小時內拍的：手機會讀檔案裡的拍攝時間，讀不到或超過 3 小時就不收。</li>
-<li>上傳前在你的手機上先拿掉位置資訊：照片重新壓縮（原本的拍攝資訊全部不帶），影片把檔案裡的定位座標抹掉。</li>
+<li>網站上會顯示「感謝 你的 Google 名稱 提供」，所有人都看得到（信箱不會顯示）。</li>
+<li>只收 3 小時內拍的：手機會讀檔案裡記錄的拍攝時間，讀不到或超過 3 小時就不收。</li>
+<li>上傳前在你的手機上先拿掉位置資訊：照片重新壓縮（原本的拍攝資訊全部不帶），影片把檔案裡的定位資料抹掉。</li>
 <li>網站上只顯示 3 小時；檔案和紀錄最多 24 小時就刪除。</li>
-<li>站長每天會看，用來校正浪況預報；惡意內容會隱藏並封鎖該帳號（只存帳號代碼）。</li>
+<li>站長每天會看，用來校正浪況預報；惡意內容會隱藏並封鎖該帳號。</li>
 </ul>
 
 <h2>資料存放與刪除</h2>
-<p>回報存放在 Cloudflare 的資料庫，統計只算最近 90 天。回報不含姓名；登入時送出的回報只帶一個帳號代碼（用來防灌水和讓你取回自己的回報），我們不存 Google 帳號編號、姓名或信箱。照片和影片用的是另一套代碼，跟回報連不起來。</p>
+<p>回報和帳號資料存放在 Cloudflare 的資料庫；統計只算最近 90 天。</p>
 
 <h2>預報資料來源</h2>
 <p>預報數字由本站綜合整理，原始資料來自中央氣象署（2026）鄉鎮沿海預報 F-D0047-095、潮汐預報 F-A0021-001（依<a href="https://data.gov.tw/license">政府資料開放授權條款</a>使用），以及 <a href="https://open-meteo.com/">Open-Meteo.com</a> 海況資料（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>），並經本站以現場回報校正修改。</p>
@@ -65,24 +64,13 @@ hr{border:0;border-top:1px solid #d9e0e5;margin:36px 0}
 <h2>Browsing</h2>
 <p>No sign-in, no ads, no trackers. Your region, favourite spots and surf log stay in your own browser; we can't see them.</p>
 <h2>Sending a surf report</h2>
-<ul>
-<li>We receive the options you tap, any note you write, and the forecast shown at that moment.</li>
-<li>We don't collect your name, photos, phone number or location.</li>
-<li>To stop spam, your connection address is turned into a code (the address itself isn't stored) and deleted after 2 hours.</li>
-<li>Reports are only used to check the forecast; the site shows totals, never single reports.</li>
-</ul>
-<h2>Optional Google sign-in</h2>
-<ul>
-<li>Sign-in is optional; you can report without it.</li>
-<li>Google tells us your account ID, name and email. We use it only to confirm you're a real person, and keep the account ID only as a code (not the ID itself) to catch repeat spam.</li>
-<li>For reports we don't keep your name or email (photo/video sharing shows your name; see below). Photos and videos use a separate code that can't be linked to your reports.</li>
-<li>Sign-in lasts only while the page is open.</li>
-</ul>
+<p>Sending a report requires Google sign-in (to prevent spam). We receive the options you tap, your own notes, and the forecast shown at that moment; no phone number or location. Your connection address is turned into a code to stop spam and cleared after 2 hours. Reports are used to check and tune the forecast; only statistics are shown publicly.</p>
+<h2>Signing in with Google</h2>
+<p>Google tells us your account ID, name and email. We store the account ID only as a code, plus your Google name and email. Your email is never shown publicly; it is used only to contact contest winners and to count your report points. Signing in also lets you bring back reports you sent. This phone stays signed in for 60 days (we keep a sign-in code, never your Google password); tap “Sign out” to clear it.</p>
 <h2>Sharing on-site photos or videos</h2>
-<p>You must sign in with Google and agree first. Your Google name is shown publicly as “Thanks to …”, so we store it (not your email). Only photos or videos taken in the last 3 hours are accepted (we read the capture time in the file). Location data is removed on your phone before upload. Items are shown for 3 hours and deleted within 24 hours. They are reviewed daily and used to tune the forecast; abusive content is hidden and the account (stored only as a code) is blocked. Signing in also lets you bring back reports you sent while signed in.</p>
-
+<p>You must sign in with Google and agree first. Your Google name (not your email) is shown publicly as “Thanks to …”. Only photos or videos taken in the last 3 hours are accepted, based on the time recorded in the file. Location data is removed on your phone before upload. Items are shown for 3 hours and deleted within 24 hours. They are reviewed daily and used to tune the forecast; abusive content is hidden and the account blocked.</p>
 <h2>Storage and deletion</h2>
-<p>Reports are stored in a Cloudflare database; statistics use only the last 90 days. Reports carry no name, so we can't tell who sent any single one.</p>
+<p>Reports and account data are stored in a Cloudflare database; statistics use only the last 90 days.</p>
 <h2>Forecast data</h2>
 <p>Forecast numbers are compiled by this site from Central Weather Administration open data (township coastal forecast F-D0047-095, tide forecast F-A0021-001; <a href="https://data.gov.tw/license">Open Government Data License</a>) and <a href="https://open-meteo.com/">Open-Meteo.com</a> marine data (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), modified with on-site reports.</p>
 <p><a href="./">← Back to Taiwan Surf Report</a></p>
