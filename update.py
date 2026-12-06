@@ -11,8 +11,13 @@ URL = 'https://opendata.cwa.gov.tw/fileapi/v1/opendataapi/{}?Authorization=rdec-
 
 def load(arg, code):
     if arg: return json.loads(Path(arg).read_text(encoding='utf-8-sig'))
-    with urllib.request.urlopen(urllib.request.Request(URL.format(code), headers={'User-Agent': 'taiwan-surf-report'}), timeout=180) as r:
-        return json.loads(r.read().decode('utf-8-sig'))
+    for i in range(3):   # 12/6 稽核：下載失敗重試 3 次（間隔 20、40 秒），都失敗才讓這次更新停下、網站維持上一版
+        try:
+            with urllib.request.urlopen(urllib.request.Request(URL.format(code), headers={'User-Agent': 'taiwan-surf-report'}), timeout=180) as r:
+                return json.loads(r.read().decode('utf-8-sig'))
+        except Exception as e:
+            if i == 2: raise
+            print('download failed, retrying:', e); __import__('time').sleep(20 * (i + 1))
 
 def num(x):
     try: return float(x)
@@ -53,7 +58,8 @@ for L in fc:
             off = (dt.date.fromisoformat(day['Date']) - first).days + 1
             if off < 0 or off > 5: continue
             for t in day['Time']:
-                cm = num(t['TideHeights'].get('AboveLocalMSL')) or num(t['TideHeights'].get('AboveTWVD'))
+                cm = num(t['TideHeights'].get('AboveLocalMSL'))
+                if cm is None: cm = num(t['TideHeights'].get('AboveTWVD'))   # 12/6 稽核：0 cm 不能被當成沒值
                 if cm is None: continue
                 tr.append([off, 'H' if t['Tide'] == '滿潮' else 'L', t['DateTime'][11:16], cm])
     data[name] = {'n': name.replace('沿海', ''), 'g': L['Geocode'], 'll': [num(L['Latitude']), num(L['Longitude'])], 'r': rows, 'tide': tr}
