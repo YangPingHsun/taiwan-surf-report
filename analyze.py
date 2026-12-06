@@ -100,7 +100,7 @@ def summarize(ms):
         name = g[0]['sp']['n']
         n = len(g)
         tag = '' if n >= MIN_N else f'（樣本太少，只有 {n} 筆，只是推測）'
-        diffs = [SIZE_M[m['size']] - m['H'] for m in g if m['H'] is not None]
+        diffs = [SIZE_M[m['size']] - m['H'] for m in g if m['H'] is not None and m.get('size') is not None]
         if diffs:
             md = stt.median(diffs)
             word = '小' if md < 0 else '大'
@@ -123,6 +123,8 @@ def main():
     spots = {s['id']: s for s in json.loads(Path(sys.argv[3] if len(sys.argv) > 3 else 'spots.json').read_text(encoding='utf-8'))}
     ms, miss = [], []
     for o in obs:
+        if o.get('src') == 'local':   # 在地知識不是一次觀察，不進統計（分析時另外對照）
+            continue
         m = match(o, arch, spots)
         (ms if m else miss).append(m or o)
     print(f'共 {len(obs)} 筆實測，配到預報 {len(ms)} 筆，配不到 {len(miss)} 筆（太舊沒存預報或浪點不明）')
