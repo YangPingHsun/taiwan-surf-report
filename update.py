@@ -78,4 +78,10 @@ assert '@@' not in html, 'template placeholder left'
 import shutil
 for f in (ROOT/'assets').iterdir(): shutil.copy(f, ROOT/'site'/f.name)   # 主畫面圖示
 (ROOT/'issued.txt').write_text(it + '\n', encoding='utf-8')
+# 12/6：每次預報都存下來，之後拿實際浪況比對（什麼風向、浪向、潮汐、天氣會影響浪況）
+import gzip
+arch = ROOT/'archive'; arch.mkdir(exist_ok=True)
+stamp = (it[:13].replace('T', '_') if it else dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d_%H'))
+with gzip.open(arch/f'{stamp}.json.gz', 'wt', encoding='utf-8') as fz:
+    json.dump({'issued': it, 'data': data}, fz, ensure_ascii=False, separators=(',', ':'))
 print('ok', issued, len(data), 'areas', len(html), 'bytes')
