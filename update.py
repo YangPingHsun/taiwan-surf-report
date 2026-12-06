@@ -72,9 +72,13 @@ html = (ROOT/'template.html').read_text(encoding='utf-8')
 html = html.replace('"@@DATA@@"', json.dumps(data, ensure_ascii=False, separators=(',', ':'))) \
            .replace('"@@SPOTS@@"', json.dumps(spots, ensure_ascii=False, separators=(',', ':'))) \
            .replace('@@ISSUED@@', issued)
+import hashlib
+build = hashlib.sha1(html.encode('utf-8')).hexdigest()[:12]   # 12/6：每一版一個編號，開著的網頁會比對 v.txt，不同就自己換新版
+html = html.replace('@@BUILD@@', build)
 assert '@@' not in html, 'template placeholder left'
 (ROOT/'site').mkdir(exist_ok=True)
 (ROOT/'site/index.html').write_text(html, encoding='utf-8')
+(ROOT/'site/v.txt').write_text(build, encoding='utf-8')
 import shutil
 for f in (ROOT/'assets').iterdir(): shutil.copy(f, ROOT/'site'/f.name)   # 主畫面圖示
 (ROOT/'issued.txt').write_text(it + '\n', encoding='utf-8')
