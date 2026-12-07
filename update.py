@@ -1,7 +1,7 @@
 """Update the forecast: download the latest CWA open data, keep only what the site uses, write index.html.
 資料：交通部中央氣象署 F-D0047-095（鄉鎮沿海未來3天天氣預報）、F-A0021-001（潮汐預報）；
       Open-Meteo 海況預報（每個浪點外海一點：浪高、週期、湧浪、海溫；抓不到就只用氣象署，不讓網站停）；
-      calib.json（現場影片／照片／回報算出的校正係數）。
+      calib.json（現場影片／照片／回報算出的校正係數，每次更新重算）；O-B0075-001 浮標實測（12/7）。
 用法：python3 update.py            （下載最新資料）
       python3 update.py F095.json TIDE.json   （用已下載的檔）
 抓不到或資料不完整就停下，不覆蓋網站（上一版照常可用）。
@@ -104,6 +104,97 @@ om = fetch_om()
 cal_path = ROOT/'calib.json'
 cal = json.loads(cal_path.read_text(encoding='utf-8')) if cal_path.exists() else {}
 
+# 12/7 自動校正：現場影片／照片（field.json）＋審過的網站回報（api.twsurf.cc/calrows），每次更新都重算。
+# 一筆 = [浪點, 'MM/DD HH:MM', 現場浪高 m, 當時氣象署浪高, 當時 Open-Meteo 浪高]；Open-Meteo 從存下來的預報找回。
+# 任何一步失敗都改用上一版 calib.json，不讓網站停。
+import gzip, statistics as STAT
+TZ8 = dt.timezone(dt.timedelta(hours=8))
+def slot_dt(slot, ref):
+    m, d = int(slot[:2]), int(slot[3:5]); y = ref.year - (1 if m > ref.month + 1 else 0)
+    return dt.datetime(y, m, d, int(slot[6:8]), int(slot[9:11]), tzinfo=TZ8)
+def om_at(spot, slot):
+    """這個時段當時的 Open-Meteo 浪高：先看這次抓的，再從最新的存檔往回找。"""
+    v = (om.get(spot) or {}).get(slot)
+    if v and isinstance(v[0], (int, float)): return v[0]
+    for f in sorted((ROOT/'archive').glob('*.json.gz'), reverse=True)[:60]:
+        try: a = json.load(gzip.open(f, 'rt', encoding='utf-8'))
+        except Exception: continue
+        v = (a.get('om', {}).get(spot) or {}).get(slot)
+        if v and isinstance(v[0], (int, float)): return v[0]
+    return None
+def recalibrate():
+    now = dt.datetime.now(TZ8)
+    rows = []
+    fp = ROOT/'field.json'
+    if fp.exists():
+        rows += [r[:5] + [1] for r in json.loads(fp.read_text(encoding='utf-8'))]
+    try:   # 網站回報抓不到時，至少用現場資料重算
+        with urllib.request.urlopen(urllib.request.Request('https://api.twsurf.cc/calrows', headers={'User-Agent': 'taiwan-surf-report'}), timeout=30) as r:
+            web = json.loads(r.read().decode('utf-8'))['rows']
+        for spot, slot, obs, c, w in web:
+            rows.append([spot, slot, obs, c, om_at(spot, slot), w])
+        print('calibration: site reports', len(web))
+    except Exception as e:
+        print('calibration: site reports not available:', e)
+    reg = {sp['id']: sp['reg'] for sp in spots}
+    ratios, cnt, last = {}, {}, None
+    for sid, slot, obs, c, m, w in rows:
+        if obs is None or not c or sid not in reg: continue
+        raw = (c + m) / 2 if m is not None else c
+        ratios.setdefault(sid, []).extend([obs / raw] * int(w))   # 有 Google 登入的回報算 2 倍（同網站統計）
+        cnt[sid] = cnt.get(sid, 0) + 1                             # 畫面上的「幾筆」用實際筆數
+        t = slot_dt(slot, now); last = t if last is None or t > last else last
+    if not ratios: raise ValueError('no calibration rows')
+    byreg, nreg = {}, {}
+    for sid, v in ratios.items(): byreg.setdefault(reg[sid], []).extend(v); nreg[reg[sid]] = nreg.get(reg[sid], 0) + cnt[sid]
+    allr = [x for v in ratios.values() for x in v]
+    k = lambda v, n: {'k': round(STAT.median(v), 3), 'n': n}
+    return {'updated': last.date().isoformat(), 'all': k(allr, sum(cnt.values())), 'reg': {r: k(v, nreg[r]) for r, v in sorted(byreg.items())},
+            'spots': {sid: k(v, cnt[sid]) for sid, v in sorted(ratios.items())}}
+try:
+    cal = recalibrate()
+    cal_path.write_text(json.dumps(cal, ensure_ascii=False, indent=1), encoding='utf-8')
+    print('calibration', cal['all'], {r: v['n'] for r, v in cal['reg'].items()})
+except Exception as e:
+    print('calibration not updated (using previous calib.json):', e)
+
+# 12/7 浮標實測：氣象署 O-B0075-001 海象監測資料（每小時）。站的位置來自氣象署網站海象測站清單（buoy_stations.json）。
+# 每個浪點配 25 公里內最近、而且在同一邊海岸的浪站；沒有就不配。抓不到就不顯示，不讓網站停。
+import math
+NOBUOY = {'jiupeng', 'sheliao', 'haikou', 'fenggang', 'gangzi', 'dawu'}   # 跟最近的浮標隔著岬角、不同邊海岸
+def km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (*a, *b))
+    return 2 * 6371 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2))
+def fetch_buoy():
+    stn = json.loads((ROOT/'buoy_stations.json').read_text(encoding='utf-8'))
+    url = 'https://opendata.cwa.gov.tw/api/v1/rest/datastore/O-B0075-001?Authorization=rdec-key-123-45678-011121314&format=JSON'
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'taiwan-surf-report'}), timeout=120) as r:
+        d = json.loads(r.read().decode('utf-8'))
+    now = dt.datetime.now(TZ8); st = {}
+    for L in d['Records']['SeaSurfaceObs']['Location']:
+        sid = L['Station']['StationID']
+        if sid not in stn: continue
+        best = None
+        for o in L['StationObsTimes']['StationObsTime']:
+            e = o['WeatherElements']; H = num(e.get('WaveHeight'))
+            if H is None: continue
+            t = dt.datetime.fromisoformat(o['DateTime'])
+            if best is None or t > best[0]: best = (t, e)
+        if not best or now - best[0] > dt.timedelta(hours=3): continue   # 超過 3 小時沒新資料就當作沒有
+        t, e = best; w = e.get('PrimaryAnemometer') or {}
+        st[sid] = [stn[sid]['n'], num(e.get('WaveHeight')), num(e.get('WavePeriod')), num(e.get('WaveDirection')),
+                   num(w.get('WindSpeed')), num(w.get('WindDirection')), int(t.timestamp() * 1000)]
+    sp = {}
+    for s in spots:
+        if s['id'] in NOBUOY: continue
+        c = min(((km(s['ll'], stn[k]['ll']), k) for k in stn), default=None)
+        if c and c[0] <= 25 and c[1] in st: sp[s['id']] = [c[1], round(c[0])]
+    return {'st': st, 'sp': sp}
+try:
+    buoy = fetch_buoy(); print('buoy stations', len(buoy['st']), 'spots', len(buoy['sp']))
+except Exception as e:
+    buoy = {'st': {}, 'sp': {}}; print('buoy not available:', e)
+
 missing = used - set(data)
 assert len(missing) <= 2, f'forecast missing for {sorted(missing)}'
 it = F['DatasetInfo'].get('IssueTime') or ''
@@ -113,6 +204,7 @@ html = html.replace('"@@DATA@@"', json.dumps(data, ensure_ascii=False, separator
            .replace('"@@SPOTS@@"', json.dumps(spots, ensure_ascii=False, separators=(',', ':'))) \
            .replace('"@@OM@@"', json.dumps(om, ensure_ascii=False, separators=(',', ':'))) \
            .replace('"@@CAL@@"', json.dumps(cal, ensure_ascii=False, separators=(',', ':'))) \
+           .replace('"@@BUOY@@"', json.dumps(buoy, ensure_ascii=False, separators=(',', ':'))) \
            .replace('@@ISSUED@@', issued)
 import hashlib
 build = hashlib.sha1(html.encode('utf-8')).hexdigest()[:12]   # 12/6：每一版一個編號，開著的網頁會比對 v.txt，不同就自己換新版
@@ -128,6 +220,14 @@ for f in (ROOT/'assets').iterdir(): shutil.copy(f, ROOT/'site'/f.name)   # 主�
 import gzip
 arch = ROOT/'archive'; arch.mkdir(exist_ok=True)
 stamp = (it[:13].replace('T', '_') if it else dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d_%H'))
-with gzip.open(arch/f'{stamp}.json.gz', 'wt', encoding='utf-8') as fz:
-    json.dump({'issued': it, 'data': data, 'om': om, 'cal': cal}, fz, ensure_ascii=False, separators=(',', ':'))
+if not (arch/f'{stamp}.json.gz').exists():   # 12/7 改成每小時更新：同一份氣象署預報只存第一次，避免存檔每小時變大
+    with gzip.open(arch/f'{stamp}.json.gz', 'wt', encoding='utf-8') as fz:
+        json.dump({'issued': it, 'data': data, 'om': om, 'cal': cal}, fz, ensure_ascii=False, separators=(',', ':'))
+# 12/7 浮標實測也存下來（每天一個檔），之後拿來跟預報比對
+if buoy['st']:
+    bd = arch/'buoy'; bd.mkdir(exist_ok=True)
+    bf = bd/(dt.datetime.now(TZ8).strftime('%Y-%m-%d') + '.json')
+    keep = json.loads(bf.read_text(encoding='utf-8')) if bf.exists() else {}
+    for sid, v in buoy['st'].items(): keep.setdefault(sid, {})[str(v[6])] = v[1:6]
+    bf.write_text(json.dumps(keep, separators=(',', ':')), encoding='utf-8')
 print('ok', issued, len(data), 'areas', len(html), 'bytes')
