@@ -59,7 +59,7 @@ for L in fc:
         for day in tl['TimePeriods']['Daily']:
             off = (dt.date.fromisoformat(day['Date']) - first).days + 1
             if off < 0 or off > 5: continue
-            for t in day['Time']:
+            for t in (day['Time'] if isinstance(day['Time'], list) else [day['Time']]):   # 12/13：當天只有一次潮時，氣象署給的是單筆物件不是清單
                 cm = num(t['TideHeights'].get('AboveLocalMSL'))
                 if cm is None: cm = num(t['TideHeights'].get('AboveTWVD'))   # 12/6 稽核：0 cm 不能被當成沒值
                 if cm is None: continue
